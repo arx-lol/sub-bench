@@ -59,7 +59,7 @@ label{display:grid;gap:4px;font-weight:600}input[type=range]{width:100%;accent-c
 <label><span>Camera shake <output></output></span><input type="range" id="shake" min="0" max="100" value="40" data-u="%"></label>
 <label><span>Auto orbit <output></output></span><input type="range" id="orbit" min="0" max="100" value="0" data-u="%"></label>
 <label><span>Camera distance <output></output></span><input type="range" id="dist" min="50" max="180" value="100" data-u="%"></label>
-<label><span>Speaker volume <output></output></span><input type="range" id="vol" min="0" max="100" value="40" data-u="%"></label>
+<label><span>Speaker volume <output></output></span><input type="range" id="vol" min="0" max="100" value="60" data-u="%"></label>
 <small>Drag the 3D view to rotate the camera.</small></section>
 </div></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -80,17 +80,17 @@ document.querySelectorAll('input[type=range]').forEach(r=>{const o=r.parentNode.
 
 /* audio */
 let ac,an,master,src,kind='',data;
-let hpF,pkF,lpF,spec,sweeping=false,peakHz=40;
-function audio(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();hpF=ac.createBiquadFilter();hpF.type='highpass';pkF=ac.createBiquadFilter();pkF.type='peaking';pkF.Q.value=1.4;lpF=ac.createBiquadFilter();hpF.Q.value=lpF.Q.value=-3;an=ac.createAnalyser();an.fftSize=4096;master=ac.createGain();hpF.connect(pkF);pkF.connect(lpF);lpF.connect(an);lpF.connect(master);master.connect(ac.destination);data=new Float32Array(an.fftSize);spec=new Float32Array(an.frequencyBinCount)}ac.resume();master.gain.value=v('vol')/100;tune()}
-function tune(){if(!ac)return;hpF.frequency.value=v('hp');pkF.frequency.value=v('bf');pkF.gain.value=v('bdb');lpF.frequency.value=v('lp')}
+let hpF,pkF,lpF,ear,spec,sweeping=false,peakHz=40;
+function audio(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();hpF=ac.createBiquadFilter();hpF.type='highpass';pkF=ac.createBiquadFilter();pkF.type='peaking';pkF.Q.value=1.4;lpF=ac.createBiquadFilter();hpF.Q.value=lpF.Q.value=-3;an=ac.createAnalyser();an.fftSize=4096;master=ac.createGain();hpF.connect(pkF);pkF.connect(lpF);lpF.connect(an);ear=ac.createBiquadFilter();ear.type='peaking';ear.Q.value=1.4;ear.connect(master);const lim=ac.createDynamicsCompressor();lim.threshold.value=-6;lim.ratio.value=20;lim.attack.value=.003;master.connect(lim);lim.connect(ac.destination);data=new Float32Array(an.fftSize);spec=new Float32Array(an.frequencyBinCount)}ac.resume();master.gain.value=v('vol')/50;tune()}
+function tune(){if(!ac)return;hpF.frequency.value=v('hp');pkF.frequency.value=v('bf');pkF.gain.value=v('bdb');lpF.frequency.value=v('lp');ear.frequency.value=v('bf');ear.gain.value=v('bdb')}
 ['hp','bf','bdb','lp'].forEach(i=>$(i).addEventListener('input',tune));
 function stop(){sweeping=false;if(src){src.onended=null;src.stop();src.disconnect();src=null}kind='';$('tone').className=''}
-function start(node,k){src=node;kind=k;node.connect(hpF);node.start()}
+function start(node,k){src=node;kind=k;node.connect(hpF);node.connect(ear);node.start()}
 $('sweep').onclick=()=>{if(blown)return;$('tone').onclick();$('freq').value=20;sweeping=20;};
 $('tone').onclick=()=>{if(blown)return;audio();stop();const o=ac.createOscillator();o.frequency.value=v('freq');start(o,'tone');$('tone').className='on'};
 $('stop').onclick=stop;
 $('freq').oninput=()=>{if(kind==='tone')src.frequency.value=v('freq')};
-$('vol').oninput=()=>{if(master)master.gain.value=v('vol')/100};
+$('vol').oninput=()=>{if(master)master.gain.value=v('vol')/50};
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;audio();stop();say('Loading audio…');
 try{const buf=await ac.decodeAudioData(await f.arrayBuffer());stop();if(blown)return say('Install a new sub first');const s=ac.createBufferSource();s.buffer=buf;s.loop=true;start(s,'file');say('')}catch(x){say('Can’t read that file. Try MP3 or WAV.')}e.target.value=''};
 const say=t=>$('msg').textContent=t;
