@@ -40,7 +40,7 @@ button:active{transform:translateY(1px)}button:focus-visible{outline:3px solid v
 <section data-t="Preview">
 <div class="row"><button id="tone">Play test tone</button><button id="stop">Stop</button></div>
 <button id="bgb">Play in background</button>
-<label>Import audio<input type="file" id="file" accept="audio/*"></label>
+<label>Import audio<input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.flac,.ogg,.aif,.aiff,.caf"></label>
 <label><span>Amp gain <output></output></span><input type="range" id="gain" min="0" max="150" value="60" data-u="%"></label>
 <label><span>Test tone <output></output></span><input type="range" id="freq" min="20" max="80" value="40" data-u=" Hz"></label>
 <button id="sweep">Sweep 20 to 80 Hz</button><div class="row"><button id="rm">Remove a sub</button><button id="fix">Add another sub</button></div><small id="wiring"></small></section>
@@ -52,6 +52,8 @@ button:active{transform:translateY(1px)}button:focus-visible{outline:3px solid v
 <section data-t="Tune">
 <canvas id="graph" width="600" height="220" style="width:100%;background:#1a2132" aria-label="Frequency response graph"></canvas>
 <small>Response from 15 to 120 Hz. The line marks the frequency playing now.</small>
+<label style="display:flex;gap:10px"><input type="checkbox" id="mids" checked>Mid and high speakers</label>
+<label><span>Mids and highs level <output></output></span><input type="range" id="mlv" min="-18" max="9" value="0" data-u=" dB"></label>
 <label><span>Bass boost <output></output></span><input type="range" id="bdb" min="0" max="12" value="0" data-u=" dB"></label>
 <label><span>Boost frequency <output></output></span><input type="range" id="bf" min="30" max="70" value="45" data-u=" Hz"></label>
 <label><span>Subsonic filter <output></output></span><input type="range" id="hp" min="10" max="45" value="20" data-u=" Hz"></label>
@@ -62,11 +64,15 @@ button:active{transform:translateY(1px)}button:focus-visible{outline:3px solid v
 <label>Load<select id="ohm"><option value="1">1 Ω</option><option value="2" selected>2 Ω</option><option value="4">4 Ω</option></select></label>
 <small>Lower ohms draw more power from the amp.</small></section>
 <section data-t="Boxes">
-<label>Enclosure<select id="box"><option value="sealed">Sealed</option><option value="ported">Ported</option><option value="band">Bandpass</option></select></label>
+<label>Enclosure<select id="box"><option value="sealed">Sealed</option><option value="ported">Ported</option><option value="band">Bandpass, 4th order</option><option value="band6">Bandpass, 6th order</option><option value="tl">Transmission line</option><option value="horn">Horn loaded</option><option value="pr">Passive radiator</option><option value="ib">Infinite baffle (free air)</option></select></label>
 <label><span>Box volume <output></output></span><input type="range" id="vb" min="10" max="250" value="40" data-u=" L"></label>
 <label><span>Port tuning (ported only) <output></output></span><input type="range" id="fb" min="25" max="50" value="33" data-u=" Hz"></label>
+<label>Box finish<select id="skin"><option value="3817291">Grey carpet</option><option value="1118481">Black</option><option value="6896178">Wood</option><option value="9180721">Red</option><option value="1785466">Blue</option></select></label>
+<label>Multiple subs<select id="layout"><option value="sep">Separate boxes</option><option value="shared">One shared box</option></select></label>
+<label>Wiring<select id="wmode"><option value="auto">Auto</option><option value="one">One amp for all</option><option value="own">An amp each</option></select></label>
 <small id="note"></small></section>
 <section data-t="Settings">
+<label style="display:flex;gap:10px"><input type="checkbox" id="god">Invincible (subs never blow)</label>
 <label><span>Motion intensity <output></output></span><input type="range" id="motion" min="0" max="200" value="100" data-u="%"></label>
 <label><span>Motion blur <output></output></span><input type="range" id="blur" min="0" max="85" value="35" data-u="%"></label>
 <label><span>Camera shake <output></output></span><input type="range" id="shake" min="0" max="100" value="40" data-u="%"></label>
@@ -79,11 +85,11 @@ button:active{transform:translateY(1px)}button:focus-visible{outline:3px solid v
 <script>
 const $=id=>document.getElementById(id),v=id=>+$(id).value;
 /* name, RMS, peak, radius, colour, Fs, Qts, Vas L, Xmax mm, suggested box L */
-const SUBS=[['Pico 8, 200 W',200,400,.7,0x4db6ff,42,.5,12,8,14],['Thumper 10, 300 W',300,600,.85,0xd8dde6,36,.48,30,11,25],['Thumper 10 Pro, 500 W',500,1000,.87,0x35e07a,34,.45,26,14,28],['Quake 12, 600 W',600,1200,1,0xffb000,31,.46,55,15,40],['Seismic 15, 1200 W',1200,2400,1.18,0xd7352b,28,.44,110,19,75],['Titan 18, 2500 W',2500,5000,1.3,0x9b6bff,25,.42,200,28,140]];
-const AMPS=[['A250, 250 W',250],['A600, 600 W',600],['A1500, 1500 W',1500],['A3000, 3000 W',3000],['A5000, 5000 W',5000]];
+const SUBS=[['Nano 6, 100 W',100,200,.55,0xff6fb5,55,.55,5,5,8],['Pico 8, 200 W',200,400,.7,0x4db6ff,42,.5,12,8,14],['Thumper 10, 300 W',300,600,.85,0xd8dde6,36,.48,30,11,25],['Thumper 10 Pro, 500 W',500,1000,.87,0x35e07a,34,.45,26,14,28],['Quake 12, 600 W',600,1200,1,0xffb000,31,.46,55,15,40],['Seismic 15, 1200 W',1200,2400,1.18,0xd7352b,28,.44,110,19,75],['Titan 18, 2500 W',2500,5000,1.3,0x9b6bff,25,.42,200,28,140],['Kraken 18, 4000 W',4000,8000,1.3,0x00d5c0,24,.4,190,35,150],['Slim 10 shallow, 400 W',400,800,.85,0x8fa3b8,38,.55,20,9,18],['Brute 12, 1000 W',1000,2000,1,0xff5a1f,32,.42,45,22,45],['Monster 15, 2500 W',2500,5000,1.18,0x39d0ff,29,.4,90,30,85]];
+const AMPS=[['A100, 100 W',100],['A250, 250 W',250],['A600, 600 W',600],['A1500, 1500 W',1500],['A3000, 3000 W',3000],['A5000, 5000 W',5000],['A10000, 10000 W',10000]];
 SUBS.forEach((s,i)=>$('sub').add(new Option(s[0],i)));AMPS.forEach((a,i)=>$('amp').add(new Option(a[0]+' RMS at 2 Ω',i)));
-$('sub').value=3;$('amp').value=1;
-const NOTES={sealed:'Tight and forgiving. Less cone travel.',ported:'Louder, but below 32 Hz the cone unloads and fails much sooner.',band:'Sub hides behind a window. Cone travel is well controlled.'};
+$('sub').value=4;$('amp').value=2;
+const NOTES={band6:'Very loud in a narrow range.',tl:'A long folded path. Deep, smooth bass.',horn:'Huge output above 40 Hz, very little below.',pr:'A passive cone does the job of a port.',ib:'No box. Deep but easy to over-drive.',sealed:'Tight and forgiving. Less cone travel.',ported:'Louder, but below 32 Hz the cone unloads and fails much sooner.',band:'Sub hides behind a window. Cone travel is well controlled.'};
 if(matchMedia('(prefers-reduced-motion: reduce)').matches){$('blur').value=0;$('shake').value=0}
 
 const nav=document.querySelector('nav'),secs=[...document.querySelectorAll('section')];
@@ -94,8 +100,9 @@ document.querySelectorAll('input[type=range]').forEach(r=>{const o=r.parentNode.
 /* audio */
 let ac,an,master,src,kind='',data;
 let hpF,pkF,lpF,ear,spec,sweeping=false,peakHz=40;
-function audio(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();hpF=ac.createBiquadFilter();hpF.type='highpass';pkF=ac.createBiquadFilter();pkF.type='peaking';pkF.Q.value=1.4;lpF=ac.createBiquadFilter();hpF.Q.value=lpF.Q.value=-3;an=ac.createAnalyser();an.fftSize=4096;master=ac.createGain();hpF.connect(pkF);pkF.connect(lpF);lpF.connect(an);ear=ac.createBiquadFilter();ear.type='peaking';ear.Q.value=1.4;ear.connect(master);const lim=ac.createDynamicsCompressor();lim.threshold.value=-6;lim.ratio.value=20;lim.attack.value=.003;master.connect(lim);lim.connect(ac.destination);data=new Float32Array(an.fftSize);spec=new Float32Array(an.frequencyBinCount)}ac.resume();master.gain.value=v('vol')/50;tune()}
-function tune(){if(!ac)return;hpF.frequency.value=v('hp');pkF.frequency.value=v('bf');pkF.gain.value=v('bdb');lpF.frequency.value=v('lp');ear.frequency.value=v('bf');ear.gain.value=v('bdb')}
+function audio(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();hpF=ac.createBiquadFilter();hpF.type='highpass';pkF=ac.createBiquadFilter();pkF.type='peaking';pkF.Q.value=1.4;lpF=ac.createBiquadFilter();hpF.Q.value=lpF.Q.value=-3;an=ac.createAnalyser();an.fftSize=4096;master=ac.createGain();hpF.connect(pkF);pkF.connect(lpF);lpF.connect(an);ear=ac.createBiquadFilter();ear.type='peaking';ear.Q.value=1.4;air=ac.createBiquadFilter();air.type='highshelf';air.frequency.value=200;ear.connect(air);air.connect(master);{const h=ac.createBiquadFilter(),z=ac.createGain();h.type='highpass';h.frequency.value=250;hiAn=ac.createAnalyser();hiAn.fftSize=1024;z.gain.value=0;ear.connect(h);h.connect(hiAn);hiAn.connect(z);z.connect(ac.destination)}const lim=ac.createDynamicsCompressor();lim.threshold.value=-6;lim.ratio.value=20;lim.attack.value=.003;master.connect(lim);lim.connect(ac.destination);data=new Float32Array(an.fftSize);spec=new Float32Array(an.frequencyBinCount)}ac.resume();master.gain.value=v('vol')/50;tune()}
+function tune(){if(!ac)return;hpF.frequency.value=v('hp');pkF.frequency.value=v('bf');pkF.gain.value=v('bdb');lpF.frequency.value=v('lp');ear.frequency.value=v('bf');ear.gain.value=v('bdb');air.gain.value=$('mids').checked?v('mlv'):-40}
+['mids','mlv'].forEach(i=>$(i).addEventListener('input',tune));$('skin').onchange=()=>reset();$('god').onchange=()=>{if($('god').checked&&blown)reset()};
 ['hp','bf','bdb','lp'].forEach(i=>$(i).addEventListener('input',tune));
 const bg=new Audio();bg.loop=true;let songBuf,bgOn=false;
 /* the audio element is heard in the background; the buffer source only drives the 3D sub */
@@ -115,8 +122,8 @@ try{const f=await get(),buf=await ac.decodeAudioData(await f.arrayBuffer());if(n
 $('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)loadSong(async()=>f)};
 const API='https://api.audius.co/v1/tracks/',APP='app_name=SubBench';
 async function find(){const box=$('hits');box.textContent='Searching…';
-try{const r=await fetch(API+'search?'+APP+'&query='+encodeURIComponent($('q').value.trim()||'bass boosted'));if(!r.ok)throw 0;const list=(await r.json()).data.filter(t=>t.is_streamable!==false).slice(0,20);box.textContent=list.length?'':'No tracks found. Try other words.';
-for(const t of list){const b=document.createElement('button');b.textContent=t.title+' by '+t.user.name;b.style.textAlign='left';b.onclick=()=>{if(blown)return say('Install a new sub first');loadSong(async()=>{const a=await fetch(API+t.id+'/stream?'+APP);if(!a.ok)throw 0;return a.blob()})};box.append(b)}}
+try{const r=await fetch(API+'search?'+APP+'&query='+encodeURIComponent($('q').value.trim()||'bass boosted'));if(!r.ok)throw 0;const list=(await r.json()).data.filter(t=>t.is_streamable!==false&&!t.is_stream_gated&&!t.is_delete&&t.is_available!==false&&t.access?.stream!==false&&t.duration<600).slice(0,20);box.textContent=list.length?'':'No tracks found. Try other words.';
+for(const t of list){const b=document.createElement('button');b.textContent=t.title+' by '+t.user.name;b.style.textAlign='left';b.onclick=()=>{if(blown)return say('Install a new sub first');loadSong(async()=>{for(let i=0;i<3;i++){try{const a=await fetch(API+t.id+'/stream?'+APP);if(a.ok)return await a.blob()}catch(x){}}b.disabled=true;b.textContent+=' (unavailable)';throw 0})};box.append(b)}}
 catch(x){box.textContent='Search failed. It only works on your GitHub site, with an internet connection.'}}
 $('find').onclick=find;$('q').onkeydown=e=>{if(e.key==='Enter')find()};
 const say=t=>$('msg').textContent=t;
@@ -135,57 +142,67 @@ function mesh(g,m,p,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,
 const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
 const floor=mesh(new THREE.PlaneGeometry(30,30),mat(0x2b3348,.95),scene,0,-1.62,0);floor.rotation.x=-Math.PI/2;
 
-let rig,moving,debris=[],cones=[],count=1,span=1,lookY=-.2;
-/* one amp in series if it can still give every sub its RMS at the higher load, else an amp each */
-function wiring(){const a=AMPS[v('amp')][1],out=o=>a*Math.min(1.7,Math.pow(2/o,.75)),tot=out(v('ohm')*count),series=count>1&&tot>=count*SUBS[v('sub')][1];return{series,per:series?tot/count:out(v('ohm'))}}
-function label(){$('fix').textContent=blown?(count>1?'Replace blown subs':'Replace blown sub'):count<4?'Add another sub':'4 subs is the maximum';$('rm').disabled=count<2;$('wiring').textContent=count<2?'1 sub on 1 amp.':wiring().series?`${count} subs wired in series on one amp (${v('ohm')*count} Ω total).`:`${count} subs, each on its own amp.`}
-function build(){if(rig)scene.remove(rig);debris=[];cones=[];const w=wiring(),p=unit(),cell=p.W+(w.series?.4:2.2),root=new THREE.Group();let prev;
- for(let i=0;i<count;i++){const u=p.g.clone(),col=count===3&&i===2?.5:i%2;u.position.set(count>1?(col-.5)*cell:0,Math.floor(i/2)*3.05,0);
-  if(w.series&&i){u.children.filter(o=>o.name==='amp'||o.name==='wire').forEach(o=>u.remove(o));
-   const a=prev.position,b=u.position,c=new THREE.CatmullRomCurve3([new THREE.Vector3(a.x,a.y-1.35,1.1),new THREE.Vector3((a.x+b.x)/2,(a.y+b.y)/2-1.35,1.6),new THREE.Vector3(b.x,b.y-1.35,1.1)]);mesh(new THREE.TubeGeometry(c,32,.04,8),mat(0xd7352b,.5),root)}
-  root.add(u);cones.push(u.getObjectByName('mv'));prev=u}
- root.led=p.led;rig=root;scene.add(rig);span=count>1?Math.max(1,2*cell/6.5,count>2?1.35:1):1;lookY=count>2?1.3:-.2}
-function unit(){rig=new THREE.Group();
- const s=SUBS[v('sub')],r=s[3],type=$('box').value,W=type==='ported'?4.2:3.2,H=3,D=2,sx=type==='ported'?-.45:0;
- const carpet=mat(0x3a3f4b,1),black=mat(0x0d0f13,.5),metal=mat(0x9aa3b2,.3,.9);
+let air,hiAn,mids=[],hi=0;const hiData=new Float32Array(1024);
+let rig,moving,debris=[],cones=[],count=1,span=1,lookY=-.2,lookX=0;
+/* auto shares one amp when its rated output covers every sub's RMS */
+function wiring(){const base=AMPS[v('amp')][1]*Math.min(1.7,Math.pow(2/v('ohm'),.75)),m=$('wmode').value,one=count>1&&(m==='one'||(m==='auto'&&base>=count*SUBS[v('sub')][1]));return{series:one,per:one?base/count:base}}
+function label(){$('fix').textContent=blown?(count>1?'Replace blown subs':'Replace blown sub'):count<6?'Add another sub':'6 subs is the maximum';$('rm').disabled=count<2;const w=wiring();$('wiring').textContent=count<2?'1 sub on 1 amp.':w.series?`${count} subs in series on one amp, ${Math.round(w.per)} W each at most.`:`${count} subs, each on its own amp.`}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function build(){if(rig)scene.remove(rig);debris=[];cones=[];const w=wiring(),shared=$('layout').value==='shared'&&count>1,root=new THREE.Group(),terms=[],r=SUBS[v('sub')][3];
+ const p=unit(shared?count:1),n=shared?1:count,cols=n<3?n:Math.ceil(n/2);
+ for(let i=0;i<n;i++){const u=p.g.clone(),row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols);u.position.set((i%cols-(inRow-1)/2)*(p.W+.3),(p.H-3)/2+row*(p.H+.05),0);root.add(u);
+  p.P.forEach(([x,y])=>terms.push(V(u.position.x+x,u.position.y+y-r*1.1,1.2)));u.traverse(o=>{if(o.name==='mv')cones.push(o)})}
+ const bb=new THREE.Box3().setFromObject(root),skin=+$('skin').value;
+ const wire=(a,b,c)=>{const m=a.clone().add(b).multiplyScalar(.5);m.z+=.6;mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a,m,b]),32,.04,8),mat(c,.5),root);mesh(new THREE.SphereGeometry(.08,10,8),mat(c,.3,.6),root,b.x,b.y,b.z)};
+ const led=new THREE.MeshBasicMaterial({color:0x35e07a}),watt=AMPS[v('amp')][1],size=.4+Math.log10(watt)*.18,na=w.series?1:count;
+ for(let i=0;i<na;i++){const a=new THREE.Group();a.position.set((i-(na-1)/2)*1.6*size,-1.45,2.5);a.scale.setScalar(size);root.add(a);mesh(B(1.4,.3,.9),mat(0x20242e,.35,.8),a);for(let k=0;k<11;k++)mesh(B(.05,.16,.86),mat(0x9aa3b2,.3,.9),a,-.6+k*.12,.22,0);mesh(B(.2,.07,.03),led,a,.4,0,.47);
+  const out=V(a.position.x-.3*size,-1.35,2.5+.45*size),ret=V(a.position.x+.3*size,-1.35,2.5+.45*size);
+  if(w.series){wire(out,terms[0],0xd7352b);for(let k=1;k<terms.length;k++)wire(terms[k-1],terms[k],0xffd000);wire(ret,terms[terms.length-1],0x777f8c)}else{wire(out,terms[i],0xd7352b);wire(ret,terms[i],0x777f8c)}}
+ mids=[];for(const x of[bb.min.x-.8,bb.max.x+.8]){const g=new THREE.Group();g.position.set(x,-.2,0);root.add(g);mesh(B(1,2.8,.8),mat(skin,.9),g);const c=mesh(new THREE.CylinderGeometry(.36,.2,.18,32),mat(0x222733,.4,.3),g,0,-.35,.45);c.rotation.x=Math.PI/2;mesh(new THREE.TorusGeometry(.39,.05,10,40),mat(0x0d0f13,.5),g,0,-.35,.52);const tw=mesh(new THREE.SphereGeometry(.14,20,14),mat(0xc9ced8,.25,.9),g,0,.65,.4);mids.push({t:g,c,tw})}
+ const wid=bb.max.x-bb.min.x+3.6,top=bb.max.y+1.6;span=Math.max(1,wid/7,top/4.6);lookX=(bb.max.x+bb.min.x)/2;lookY=(bb.max.y-1.6)/2;
+ root.led={material:led};rig=root;scene.add(rig)}
+function unit(n){const base=new THREE.Group(),s=SUBS[v('sub')],r=s[3],type=$('box').value,slot=type==='ported'||type==='tl';
+ const d=r*2.35,cols=n<4?n:Math.ceil(n/2),rows=Math.ceil(n/cols),W=Math.max(3.2,cols*d+.4)+(slot?1:0),H=Math.max(3,rows*d+.3),D=type==='tl'?3:2,sx=slot?-.45:0;
+ const P=[];for(let i=0;i<n;i++){const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols);P.push([sx+(i%cols-(inRow-1)/2)*d,(row-(rows-1)/2)*d])}
+ const skin=mat(+$('skin').value,1),black=mat(0x0d0f13,.5),metal=mat(0x9aa3b2,.3,.9);
  const face=new THREE.Shape();face.moveTo(-W/2,-H/2);face.lineTo(W/2,-H/2);face.lineTo(W/2,H/2);face.lineTo(-W/2,H/2);
- const hole=new THREE.Path();hole.absarc(sx,0,r*1.05,0,Math.PI*2,true);face.holes.push(hole);
- mesh(new THREE.ExtrudeGeometry(face,{depth:.15,bevelEnabled:false,curveSegments:48}),carpet,rig,0,0,.85);
- mesh(B(W,H,.12),carpet,rig,0,0,-D/2);
- [-1,1].forEach(k=>{mesh(B(.12,H,D),carpet,rig,k*(W/2-.06),0,0);mesh(B(W,.12,D),carpet,rig,0,k*(H/2-.06),0)});
- if(type==='ported'){mesh(B(.42,2.4,.05),black,rig,1.6,0,1.02);mesh(B(.04,2.4,.08),metal,rig,1.38,0,1.02)}
- const g=new THREE.Group();g.position.set(sx,0,1.02);rig.add(g);
- mesh(new THREE.TorusGeometry(r*1.08,.07,12,64),metal,g);
- for(let i=0;i<8;i++){const a=i*Math.PI/4+.39;mesh(new THREE.SphereGeometry(.04,8,8),black,g,Math.cos(a)*r*1.08,Math.sin(a)*r*1.08,.07)}
- const mag=mesh(new THREE.CylinderGeometry(r*.55,r*.55,.6,40),black,g,0,0,-1);mag.rotation.x=Math.PI/2;
- moving=new THREE.Group();g.add(moving);
- const surround=mesh(new THREE.TorusGeometry(r*.91,r*.11,16,64),black,moving);surround.scale.z=.8;
- const pts=[[.28,-.45],[.45,-.34],[.64,-.2],[.83,0]].map(p=>new THREE.Vector2(p[0]*r,p[1]*r));
- const cone=mesh(new THREE.LatheGeometry(pts,64),mat(0x252a35,.45,.3,{side:THREE.DoubleSide}),moving);cone.rotation.x=Math.PI/2;
- mesh(new THREE.TorusGeometry(r*.8,.025,8,64),mat(s[4],.4),moving,0,0,-.02);
- const cap=mesh(new THREE.SphereGeometry(r*.34,32,16,0,Math.PI*2,0,Math.PI/2),mat(s[4],.35,.4),moving,0,0,-r*.43);cap.rotation.x=Math.PI/2;cap.scale.y=.6;
- moving.name='mv';
- if(type==='band'){const glass=mat(0x9fd4ff,.05,0,{transparent:true,opacity:.16});mesh(B(W,H,.7),glass,rig,0,0,1.35);
-  const t=mesh(new THREE.CylinderGeometry(.3,.3,.5,32,1,true),mat(0x0d0f13,.5,0,{side:THREE.DoubleSide}),rig,1.15,-1,1.85);t.rotation.x=Math.PI/2}
- const amp=new THREE.Group(),as=.8+v('amp')*.14;amp.position.set(W/2+1.05,-1.35,.8);amp.scale.setScalar(as);rig.add(amp);amp.name='amp';
- mesh(B(1.4,.3,.9),mat(0x20242e,.35,.8),amp);for(let i=0;i<11;i++)mesh(B(.05,.16,.86),metal,amp,-.6+i*.12,.22,0);
- const led=mesh(B(.2,.07,.03),new THREE.MeshBasicMaterial({color:0x35e07a}),amp,.4,0,.47);
- [[0xd7352b,0],[0x111111,.15]].forEach(([c,o])=>{const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(W/2+.5,-1.3,.5-o),new THREE.Vector3(W/2+.4,-.6+o,0),new THREE.Vector3(W/2-.02,-.4+o,-.3)]);mesh(new THREE.TubeGeometry(curve,24,.035,8),mat(c,.5),rig).name='wire'})
- return{g:rig,W,led}
-}
+ P.forEach(([x,y])=>{const h=new THREE.Path();h.absarc(x,y,r*1.05,0,Math.PI*2,true);face.holes.push(h)});
+ mesh(new THREE.ExtrudeGeometry(face,{depth:.15,bevelEnabled:false,curveSegments:40}),skin,base,0,0,.85);
+ if(type!=='ib'){const cz=1-D/2;mesh(B(W,H,.12),skin,base,0,0,1-D);[-1,1].forEach(k=>{mesh(B(.12,H,D),skin,base,k*(W/2-.06),0,cz);mesh(B(W,.12,D),skin,base,0,k*(H/2-.06),cz)})}
+ if(slot){const wd=type==='tl'?.65:.42;mesh(B(wd,H-.6,.05),black,base,W/2-.55,0,1.02);mesh(B(.04,H-.6,.08),metal,base,W/2-.55-wd/2,0,1.02)}
+ if(type==='pr')P.forEach(([x,y])=>{const m=mesh(new THREE.CircleGeometry(r*.3,32),metal,base,x+r*.9,y+r*.9,1.02)});
+ for(const[x,y]of P){const g=new THREE.Group();g.position.set(x,y,1.02);base.add(g);
+  mesh(new THREE.TorusGeometry(r*1.08,.07,12,64),metal,g);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4+.39;mesh(new THREE.SphereGeometry(.04,8,8),black,g,Math.cos(a)*r*1.08,Math.sin(a)*r*1.08,.07)}
+  mesh(new THREE.CylinderGeometry(r*.55,r*.55,.6,40),black,g,0,0,-1).rotation.x=Math.PI/2;
+  moving=new THREE.Group();moving.name='mv';g.add(moving);
+  mesh(new THREE.TorusGeometry(r*.91,r*.11,16,64),black,moving).scale.z=.8;
+  const pts=[[.28,-.45],[.45,-.34],[.64,-.2],[.83,0]].map(q=>new THREE.Vector2(q[0]*r,q[1]*r));
+  mesh(new THREE.LatheGeometry(pts,64),mat(0x252a35,.45,.3,{side:THREE.DoubleSide}),moving).rotation.x=Math.PI/2;
+  mesh(new THREE.TorusGeometry(r*.8,.025,8,64),mat(s[4],.4),moving,0,0,-.02);
+  const cap=mesh(new THREE.SphereGeometry(r*.34,32,16,0,Math.PI*2,0,Math.PI/2),mat(s[4],.35,.4),moving,0,0,-r*.43);cap.rotation.x=Math.PI/2;cap.scale.y=.6}
+ if(type==='band'||type==='band6'){mesh(B(W,H,type==='band6'?1.1:.7),mat(0x9fd4ff,.05,0,{transparent:true,opacity:.16}),base,0,0,type==='band6'?1.55:1.35)}
+ if(type==='horn'){const h=mesh(new THREE.CylinderGeometry(Math.hypot(W,H)*.6,Math.hypot(W,H)*.5,1,4,1,true),mat(+$('skin').value,.9,0,{side:THREE.DoubleSide,transparent:true,opacity:.6}),base,0,0,1.55);h.rotation.set(Math.PI/2,Math.PI/4,0);h.scale.z=H/W}
+ return{g:base,W,H,P}}
 
 let blown=false,heat=0,flash=0;
 function blow(){blown=true;heat=100;flash=1;stop();say('Sub blown. Turn down the gain.');
- for(const moving of cones){const off=moving.parent.parent.position.y;[3,1,0].map(k=>moving.children[k]).forEach((o,i)=>debris.push({o,vel:new THREE.Vector3((Math.random()-.5)*3,2+i,6-i*2),spin:3+i*2,off}));
+ for(const moving of cones){const off=moving.parent.parent.position.y+moving.parent.position.y;[3,1,0].map(k=>moving.children[k]).forEach((o,i)=>debris.push({o,vel:new THREE.Vector3((Math.random()-.5)*3,2+i,6-i*2),spin:3+i*2,off}));
  const p=new THREE.Vector3();moving.getWorldPosition(p);
  for(let i=0;i<90/count;i++){const smoke=i<35/count,o=mesh(smoke?new THREE.SphereGeometry(.13,8,6):B(.04,.04,.14),new THREE.MeshBasicMaterial({color:smoke?0x8b919e:i%2?0xffb000:0xff4d3d,transparent:true,opacity:smoke?.45:1,depthWrite:false}),rig,p.x,p.y,p.z);
   debris.push({o,smoke,spin:8,vel:smoke?new THREE.Vector3((Math.random()-.5),Math.random()*1.2,Math.random()):new THREE.Vector3(Math.random()*8-4,Math.random()*7-2,Math.random()*7)})}}label()}
 function reset(){blown=false;heat=0;say('');build();label()}
-$('fix').onclick=()=>{if(!blown){if(count>=4)return;count++}reset()};$('rm').onclick=()=>{if(count>1){count--;reset()}};['sub','amp','box','ohm'].forEach(i=>$(i).onchange=()=>{stop();if(i==='sub'){$('vb').value=SUBS[v('sub')][9];$('vb').dispatchEvent(new Event('input'))}reset();$('note').textContent=NOTES[$('box').value]});
+$('fix').onclick=()=>{if(!blown){if(count>=6)return;count++}reset()};$('rm').onclick=()=>{if(count>1){count--;reset()}};['sub','amp','box','ohm','layout','wmode'].forEach(i=>$(i).onchange=()=>{stop();if(i==='sub'){$('vb').value=SUBS[v('sub')][9];$('vb').dispatchEvent(new Event('input'))}reset();$('note').textContent=NOTES[$('box').value]});
 /* simplified box model: excursion and output at frequency f */
 function model(f){const s=SUBS[v('sub')],type=$('box').value,a=Math.sqrt(1+s[7]/v('vb')),u=f/(s[5]*a),H=1/Math.hypot(1-u*u,u/(s[6]*a)),fb=v('fb');let ex=H,out=H*u*u;
  if(type==='ported'){ex=H*Math.min(2.2,.15+.9*Math.abs(1-(fb/f)**2));out*=1+1.2*Math.exp(-(Math.log2(f/fb)**2)*3);if(f<fb)out*=(f/fb)**2}
  if(type==='band'){ex=H*.65;out=1.4/(1+(Math.log2(f/(s[5]*a))*1.5)**4)}
+ const bump=c=>Math.exp(-(Math.log2(f/c)**2)*4);
+ if(type==='ib'){const z=f/s[5],h=1/Math.hypot(1-z*z,z/s[6]);ex=h*1.2;out=h*z*z}
+ if(type==='tl'){ex=H*(1-.6*bump(s[5]));out*=1+.8*bump(s[5])}
+ if(type==='horn'){ex=H*.6;out*=f<40?2.2*(f/40)**3:2.2}
+ if(type==='band6'){ex=H*.55;out=1.8/(1+(Math.log2(f/45)*2)**4)}
+ if(type==='pr'){ex=H*Math.min(1.5,.3+.8*Math.abs(1-(fb/f)**2));out*=1+bump(fb);if(f<fb)out*=(f/fb)**2}
  return{ex,out}}
 function db(f){const h=(f/v('hp'))**2;return 20*Math.log10(model(f).out*h/Math.hypot(1,h)/Math.hypot(1,(f/v('lp'))**2))+v('bdb')*Math.exp(-(Math.log2(f/v('bf'))**2)*2)}
 function graph(hz){const c=$('graph').getContext('2d'),X=f=>Math.log(f/15)/Math.log(8)*600,Y=d=>80-d*5;c.clearRect(0,0,600,220);c.lineWidth=1;c.font='18px sans-serif';c.fillStyle='#9aa6bd';c.strokeStyle='#35405a';
@@ -210,7 +227,8 @@ function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/10
  const s=SUBS[v('sub')],g=v('gain')/100,hz=kind==='file'?peakHz:v('freq');
  const maxW=wiring().per,setW=maxW*g*g,want=setW*level*level,clip=want>maxW*1.05,watts=blown?0:Math.min(want,maxW*1.2);
  const load=watts/s[1],mm=s[8]*Math.sqrt(load)*model(hz).ex*.8,over=mm/s[8];
- if(!blown){const h=(load>1?(load-1)*30:0)+(watts>s[2]?50:0)+(over>1.25?(over-1.25)*60:0)+(clip?10:0);heat=Math.max(0,heat+dt*(h||-10));if(heat>=100)blow()}
+ if(!blown){const h=(load>1?(load-1)*30:0)+(watts>s[2]?50:0)+(over>1.25?(over-1.25)*60:0)+(clip?10:0);heat=Math.max(0,heat+dt*(h||-10));if($('god').checked)heat=0;else if(heat>=100)blow()}
+ {const on=$('mids').checked;let r=0;if(on&&src&&hiAn){hiAn.getFloatTimeDomainData(hiData);for(const x of hiData)r+=x*x;r=Math.min(1,Math.sqrt(r/1024)*4)}hi+=(r-hi)*.4;mids.forEach(m=>{m.t.visible=on;m.c.position.z=.45+Math.sin(phase*3)*hi*.14;m.tw.scale.setScalar(1+hi*.35)})}
  graph(hz);
  phase+=dt*Math.PI*2*(5+hz/8);
  const x=Math.min(.32,over*.18)*v('motion')/100;
@@ -221,7 +239,7 @@ function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/10
  rig.led.material.color.setHex(blown||clip||over>1.25||load>1?0xff4d3d:load>.8?0xffb000:0x35e07a);
  yaw+=v('orbit')/100*dt*.8;
  const dist=9*v('dist')/100*Math.max(1,1.15/cam.aspect)*span,k=v('shake')/100*(x*.25+flash*.6);
- cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist+(Math.random()-.5)*k,lookY+.2+Math.sin(pitch)*dist+(Math.random()-.5)*k,Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(count>1?0:.4,lookY,0);
+ cam.position.set(lookX+Math.sin(yaw)*Math.cos(pitch)*dist+(Math.random()-.5)*k,lookY+.2+Math.sin(pitch)*dist+(Math.random()-.5)*k,Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(lookX,lookY,0);
  fade.opacity=1-Math.max(v('blur')/100,flash*(v('blur')?.85:0));R.render(bgS,bgC);R.clearDepth();R.render(scene,cam);
  const max=s[2]*1.25;$('pw').style.width=Math.min(100,watts/max*100)+'%';$('mark').style.left=s[1]/max*100+'%';$('ht').style.width=Math.min(100,heat)+'%';
  const spl=watts>1?Math.round(82+8*s[3]+10*Math.log10(watts)+20*Math.log10(model(hz).out*count)):0;
