@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sub Bench</title>
+<meta name="claude:search" content="A 3D subwoofer simulator game. Pick a sub, amp and box, import audio, turn up the gain and watch the cone move until it blows. A car audio test bench.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Chakra+Petch:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e7ebf1;--card:#fff;--ink:#172033;--mute:#56627a;--line:#c5ccd9;--amp:#ffb000;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141a26;--card:#1f2738;--ink:#e8ecf4;--mute:#9aa6bd;--line:#35405a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141a26;--card:#1f2738;--ink:#e8ecf4;--mute:#9aa6bd;--line:#35405a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:10px;display:grid;gap:10px}
+@media(min-width:820px){main{grid-template-columns:1.6fr 1fr;align-items:start}}
+h1{font:700 22px 'Chakra Petch',sans-serif;margin:0 0 6px}
+#stage{position:relative;height:min(52vh,520px);min-height:280px;border-radius:6px;overflow:hidden;background:#1a2132;touch-action:none}
+canvas{display:block}
+#msg{position:absolute;left:0;right:0;top:12px;text-align:center;color:#fff;font:700 24px 'Chakra Petch',sans-serif;pointer-events:none}
+.meter{height:16px;background:var(--line);position:relative;margin:4px 0}.meter i{display:block;height:100%;width:0;background:var(--amp)}
+.meter b{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--ink)}
+#read{font-variant-numeric:tabular-nums;color:var(--mute);margin:2px 0 8px}
+nav{display:flex;border-bottom:2px solid var(--line)}
+button,select{font:600 15px Barlow,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:9px;cursor:pointer}
+nav button{flex:1;border:0;background:none;border-radius:0}nav button[aria-selected=true]{box-shadow:inset 0 -4px var(--amp)}
+section{background:var(--card);padding:12px;display:grid;gap:12px}section[hidden]{display:none}
+label{display:grid;gap:4px;font-weight:600}input[type=range]{width:100%;accent-color:var(--amp)}select{width:100%}
+.row{display:flex;gap:8px}.row>*{flex:1}.on{background:var(--amp);color:#172033}small{color:var(--mute)}
+</style></head><body>
+<main>
+<div><h1>Sub Bench</h1><div id="stage"><div id="msg" role="status"></div></div>
+<div class="meter"><i id="pw"></i><b id="mark"></b></div><div id="read"></div>
+<div class="meter" title="Voice coil heat"><i id="ht" style="background:#ff4d3d"></i></div><small>Voice coil heat. At 100% the sub blows.</small></div>
+<div><nav role="tablist"></nav>
+<section data-t="Preview">
+<div class="row"><button id="tone">Play test tone</button><button id="stop">Stop</button></div>
+<label>Import audio<input type="file" id="file" accept="audio/*"></label>
+<label><span>Amp gain <output></output></span><input type="range" id="gain" min="0" max="150" value="60" data-u="%"></label>
+<label><span>Test tone <output></output></span><input type="range" id="freq" min="20" max="80" value="40" data-u=" Hz"></label>
+<button id="sweep">Sweep 20 to 80 Hz</button><button id="fix">Install a new sub</button></section>
+<section data-t="Tune">
+<canvas id="graph" width="600" height="220" style="width:100%;background:#1a2132" aria-label="Frequency response graph"></canvas>
+<small>Response from 15 to 120 Hz. The line marks the frequency playing now.</small>
+<label><span>Bass boost <output></output></span><input type="range" id="bdb" min="0" max="12" value="0" data-u=" dB"></label>
+<label><span>Boost frequency <output></output></span><input type="range" id="bf" min="30" max="70" value="45" data-u=" Hz"></label>
+<label><span>Subsonic filter <output></output></span><input type="range" id="hp" min="10" max="45" value="20" data-u=" Hz"></label>
+<label><span>Low-pass crossover <output></output></span><input type="range" id="lp" min="50" max="150" value="90" data-u=" Hz"></label></section>
+<section data-t="Models">
+<label>Subwoofer<select id="sub"></select></label>
+<label>Amplifier<select id="amp"></select></label>
+<label>Load<select id="ohm"><option value="1">1 Ω</option><option value="2" selected>2 Ω</option><option value="4">4 Ω</option></select></label>
+<small>Lower ohms draw more power from the amp.</small></section>
+<section data-t="Boxes">
+<label>Enclosure<select id="box"><option value="sealed">Sealed</option><option value="ported">Ported</option><option value="band">Bandpass</option></select></label>
+<label><span>Box volume <output></output></span><input type="range" id="vb" min="10" max="250" value="40" data-u=" L"></label>
+<label><span>Port tuning (ported only) <output></output></span><input type="range" id="fb" min="25" max="50" value="33" data-u=" Hz"></label>
+<small id="note"></small></section>
+<section data-t="Settings">
+<label><span>Motion intensity <output></output></span><input type="range" id="motion" min="0" max="200" value="100" data-u="%"></label>
+<label><span>Motion blur <output></output></span><input type="range" id="blur" min="0" max="85" value="35" data-u="%"></label>
+<label><span>Camera shake <output></output></span><input type="range" id="shake" min="0" max="100" value="40" data-u="%"></label>
+<label><span>Auto orbit <output></output></span><input type="range" id="orbit" min="0" max="100" value="0" data-u="%"></label>
+<label><span>Camera distance <output></output></span><input type="range" id="dist" min="50" max="180" value="100" data-u="%"></label>
+<label><span>Speaker volume <output></output></span><input type="range" id="vol" min="0" max="100" value="40" data-u="%"></label>
+<small>Drag the 3D view to rotate the camera.</small></section>
+</div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),v=id=>+$(id).value;
+/* name, RMS, peak, radius, colour, Fs, Qts, Vas L, Xmax mm, suggested box L */
+const SUBS=[['Pico 8, 200 W',200,400,.7,0x4db6ff,42,.5,12,8,14],['Thumper 10, 300 W',300,600,.85,0xd8dde6,36,.48,30,11,25],['Thumper 10 Pro, 500 W',500,1000,.87,0x35e07a,34,.45,26,14,28],['Quake 12, 600 W',600,1200,1,0xffb000,31,.46,55,15,40],['Seismic 15, 1200 W',1200,2400,1.18,0xd7352b,28,.44,110,19,75],['Titan 18, 2500 W',2500,5000,1.3,0x9b6bff,25,.42,200,28,140]];
+const AMPS=[['A250, 250 W',250],['A600, 600 W',600],['A1500, 1500 W',1500],['A3000, 3000 W',3000],['A5000, 5000 W',5000]];
+SUBS.forEach((s,i)=>$('sub').add(new Option(s[0],i)));AMPS.forEach((a,i)=>$('amp').add(new Option(a[0]+' RMS at 2 Ω',i)));
+$('sub').value=3;$('amp').value=1;
+const NOTES={sealed:'Tight and forgiving. Less cone travel.',ported:'Louder, but below 32 Hz the cone unloads and fails much sooner.',band:'Sub hides behind a window. Cone travel is well controlled.'};
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){$('blur').value=0;$('shake').value=0}
+
+const nav=document.querySelector('nav'),secs=[...document.querySelectorAll('section')];
+function tab(n){secs.forEach(s=>s.hidden=s.dataset.t!==n);[...nav.children].forEach(b=>b.setAttribute('aria-selected',b.textContent===n))}
+secs.forEach(s=>{const b=document.createElement('button');b.textContent=s.dataset.t;b.setAttribute('role','tab');b.onclick=()=>tab(s.dataset.t);nav.append(b)});tab('Preview');
+document.querySelectorAll('input[type=range]').forEach(r=>{const o=r.parentNode.querySelector('output'),f=()=>o.textContent=r.value+r.dataset.u;r.addEventListener('input',f);f()});
+
+/* audio */
+let ac,an,master,src,kind='',data;
+let hpF,pkF,lpF,spec,sweeping=false,peakHz=40;
+function audio(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();hpF=ac.createBiquadFilter();hpF.type='highpass';pkF=ac.createBiquadFilter();pkF.type='peaking';pkF.Q.value=1.4;lpF=ac.createBiquadFilter();hpF.Q.value=lpF.Q.value=-3;an=ac.createAnalyser();an.fftSize=4096;master=ac.createGain();hpF.connect(pkF);pkF.connect(lpF);lpF.connect(an);lpF.connect(master);master.connect(ac.destination);data=new Float32Array(an.fftSize);spec=new Float32Array(an.frequencyBinCount)}ac.resume();master.gain.value=v('vol')/100;tune()}
+function tune(){if(!ac)return;hpF.frequency.value=v('hp');pkF.frequency.value=v('bf');pkF.gain.value=v('bdb');lpF.frequency.value=v('lp')}
+['hp','bf','bdb','lp'].forEach(i=>$(i).addEventListener('input',tune));
+function stop(){sweeping=false;if(src){src.onended=null;src.stop();src.disconnect();src=null}kind='';$('tone').className=''}
+function start(node,k){src=node;kind=k;node.connect(hpF);node.start()}
+$('sweep').onclick=()=>{if(blown)return;$('tone').onclick();$('freq').value=20;sweeping=20;};
+$('tone').onclick=()=>{if(blown)return;audio();stop();const o=ac.createOscillator();o.frequency.value=v('freq');start(o,'tone');$('tone').className='on'};
+$('stop').onclick=stop;
+$('freq').oninput=()=>{if(kind==='tone')src.frequency.value=v('freq')};
+$('vol').oninput=()=>{if(master)master.gain.value=v('vol')/100};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;audio();stop();say('Loading audio…');
+try{const buf=await ac.decodeAudioData(await f.arrayBuffer());stop();if(blown)return say('Install a new sub first');const s=ac.createBufferSource();s.buffer=buf;s.loop=true;start(s,'file');say('')}catch(x){say('Can’t read that file. Try MP3 or WAV.')}e.target.value=''};
+const say=t=>$('msg').textContent=t;
+
+/* scene */
+const stage=$('stage'),R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.autoClear=false;stage.append(R.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,100);
+const fade=new THREE.MeshBasicMaterial({color:0x1a2132,transparent:true,depthTest:false,depthWrite:false});
+const bgS=new THREE.Scene(),bgC=new THREE.OrthographicCamera(-1,1,1,-1,0,1);bgS.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),fade));
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x252018,.8));
+const key=new THREE.DirectionalLight(0xffffff,.9);key.position.set(3,5,6);scene.add(key);
+const rim=new THREE.PointLight(0xffb000,.8,20);rim.position.set(-4,2,-1);scene.add(rim);
+const mat=(c,r=.7,m=0,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...o});
+function mesh(g,m,p,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const floor=mesh(new THREE.PlaneGeometry(30,30),mat(0x2b3348,.95),scene,0,-1.62,0);floor.rotation.x=-Math.PI/2;
+
+let rig,moving,debris=[];
+function build(){
+ if(rig)scene.remove(rig);rig=new THREE.Group();scene.add(rig);debris=[];
+ const s=SUBS[v('sub')],r=s[3],type=$('box').value,W=type==='ported'?4.2:3.2,H=3,D=2,sx=type==='ported'?-.45:0;
+ const carpet=mat(0x3a3f4b,1),black=mat(0x0d0f13,.5),metal=mat(0x9aa3b2,.3,.9);
+ const face=new THREE.Shape();face.moveTo(-W/2,-H/2);face.lineTo(W/2,-H/2);face.lineTo(W/2,H/2);face.lineTo(-W/2,H/2);
+ const hole=new THREE.Path();hole.absarc(sx,0,r*1.05,0,Math.PI*2,true);face.holes.push(hole);
+ mesh(new THREE.ExtrudeGeometry(face,{depth:.15,bevelEnabled:false,curveSegments:48}),carpet,rig,0,0,.85);
+ mesh(B(W,H,.12),carpet,rig,0,0,-D/2);
+ [-1,1].forEach(k=>{mesh(B(.12,H,D),carpet,rig,k*(W/2-.06),0,0);mesh(B(W,.12,D),carpet,rig,0,k*(H/2-.06),0)});
+ if(type==='ported'){mesh(B(.42,2.4,.05),black,rig,1.6,0,1.02);mesh(B(.04,2.4,.08),metal,rig,1.38,0,1.02)}
+ const g=new THREE.Group();g.position.set(sx,0,1.02);rig.add(g);
+ mesh(new THREE.TorusGeometry(r*1.08,.07,12,64),metal,g);
+ for(let i=0;i<8;i++){const a=i*Math.PI/4+.39;mesh(new THREE.SphereGeometry(.04,8,8),black,g,Math.cos(a)*r*1.08,Math.sin(a)*r*1.08,.07)}
+ const mag=mesh(new THREE.CylinderGeometry(r*.55,r*.55,.6,40),black,g,0,0,-1);mag.rotation.x=Math.PI/2;
+ moving=new THREE.Group();g.add(moving);
+ const surround=mesh(new THREE.TorusGeometry(r*.91,r*.11,16,64),black,moving);surround.scale.z=.8;
+ const pts=[[.28,-.45],[.45,-.34],[.64,-.2],[.83,0]].map(p=>new THREE.Vector2(p[0]*r,p[1]*r));
+ const cone=mesh(new THREE.LatheGeometry(pts,64),mat(0x252a35,.45,.3,{side:THREE.DoubleSide}),moving);cone.rotation.x=Math.PI/2;
+ mesh(new THREE.TorusGeometry(r*.8,.025,8,64),mat(s[4],.4),moving,0,0,-.02);
+ const cap=mesh(new THREE.SphereGeometry(r*.34,32,16,0,Math.PI*2,0,Math.PI/2),mat(s[4],.35,.4),moving,0,0,-r*.43);cap.rotation.x=Math.PI/2;cap.scale.y=.6;
+ moving.userData={surround,cone,cap};
+ if(type==='band'){const glass=mat(0x9fd4ff,.05,0,{transparent:true,opacity:.16});mesh(B(W,H,.7),glass,rig,0,0,1.35);
+  const t=mesh(new THREE.CylinderGeometry(.3,.3,.5,32,1,true),mat(0x0d0f13,.5,0,{side:THREE.DoubleSide}),rig,1.15,-1,1.85);t.rotation.x=Math.PI/2}
+ const amp=new THREE.Group(),as=.8+v('amp')*.14;amp.position.set(W/2+1.05,-1.35,.8);amp.scale.setScalar(as);rig.add(amp);
+ mesh(B(1.4,.3,.9),mat(0x20242e,.35,.8),amp);for(let i=0;i<11;i++)mesh(B(.05,.16,.86),metal,amp,-.6+i*.12,.22,0);
+ rig.led=mesh(B(.2,.07,.03),new THREE.MeshBasicMaterial({color:0x35e07a}),amp,.4,0,.47);
+ [[0xd7352b,0],[0x111111,.15]].forEach(([c,o])=>{const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(W/2+.5,-1.3,.5-o),new THREE.Vector3(W/2+.4,-.6+o,0),new THREE.Vector3(W/2-.02,-.4+o,-.3)]);mesh(new THREE.TubeGeometry(curve,24,.035,8),mat(c,.5),rig)})
+}
+
+let blown=false,heat=0,flash=0;
+function blow(){blown=true;heat=100;flash=1;stop();say('Sub blown. Turn down the gain.');
+ const u=moving.userData;[u.cap,u.cone,u.surround].forEach((o,i)=>debris.push({o,vel:new THREE.Vector3((Math.random()-.5)*3,2+i,6-i*2),spin:3+i*2}));
+ const p=new THREE.Vector3();moving.getWorldPosition(p);
+ for(let i=0;i<90;i++){const smoke=i<35,o=mesh(smoke?new THREE.SphereGeometry(.13,8,6):B(.04,.04,.14),new THREE.MeshBasicMaterial({color:smoke?0x8b919e:i%2?0xffb000:0xff4d3d,transparent:true,opacity:smoke?.45:1,depthWrite:false}),rig,p.x,p.y,p.z);
+  debris.push({o,smoke,spin:8,vel:smoke?new THREE.Vector3((Math.random()-.5),Math.random()*1.2,Math.random()):new THREE.Vector3(Math.random()*8-4,Math.random()*7-2,Math.random()*7)})}}
+function reset(){blown=false;heat=0;say('');build()}
+$('fix').onclick=reset;['sub','amp','box'].forEach(i=>$(i).onchange=()=>{stop();if(i==='sub'){$('vb').value=SUBS[v('sub')][9];$('vb').dispatchEvent(new Event('input'))}reset();$('note').textContent=NOTES[$('box').value]});
+/* simplified box model: excursion and output at frequency f */
+function model(f){const s=SUBS[v('sub')],type=$('box').value,a=Math.sqrt(1+s[7]/v('vb')),u=f/(s[5]*a),H=1/Math.hypot(1-u*u,u/(s[6]*a)),fb=v('fb');let ex=H,out=H*u*u;
+ if(type==='ported'){ex=H*Math.min(2.2,.15+.9*Math.abs(1-(fb/f)**2));out*=1+1.2*Math.exp(-(Math.log2(f/fb)**2)*3);if(f<fb)out*=(f/fb)**2}
+ if(type==='band'){ex=H*.65;out=1.4/(1+(Math.log2(f/(s[5]*a))*1.5)**4)}
+ return{ex,out}}
+function db(f){const h=(f/v('hp'))**2;return 20*Math.log10(model(f).out*h/Math.hypot(1,h)/Math.hypot(1,(f/v('lp'))**2))+v('bdb')*Math.exp(-(Math.log2(f/v('bf'))**2)*2)}
+function graph(hz){const c=$('graph').getContext('2d'),X=f=>Math.log(f/15)/Math.log(8)*600,Y=d=>80-d*5;c.clearRect(0,0,600,220);c.lineWidth=1;c.font='18px sans-serif';c.fillStyle='#9aa6bd';c.strokeStyle='#35405a';
+ for(const d of[12,0,-12,-24]){c.beginPath();c.moveTo(0,Y(d));c.lineTo(600,Y(d));c.stroke();c.fillText(d+' dB',4,Y(d)-3)}
+ for(const f of[20,40,80])c.fillText(f+' Hz',X(f)-20,214);
+ c.strokeStyle='#ffb000';c.lineWidth=4;c.beginPath();for(let i=0;i<=600;i+=6){const f=15*8**(i/600);c.lineTo(i,Y(db(f)))}c.stroke();c.fillStyle='#fff';c.fillRect(X(hz),0,2,195)}
+$('note').textContent=NOTES.sealed;
+
+let yaw=.45,pitch=.22,drag;
+stage.onpointerdown=e=>{drag=[e.clientX,e.clientY];stage.setPointerCapture(e.pointerId)};
+stage.onpointerup=stage.onpointercancel=()=>drag=null;
+stage.onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*.008;pitch=Math.max(-.05,Math.min(1.2,pitch+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY]};
+function size(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(stage);
+
+let last=performance.now(),phase=0,level=0;
+function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000);last=t;
+ let raw=0;if(src){an.getFloatTimeDomainData(data);let sum=0;for(const x of data)sum+=x*x;raw=Math.min(1,Math.sqrt(sum/data.length)*(kind==='tone'?1.42:2))}
+ level+=(raw-level)*(raw>level?.5:.15);
+ if(sweeping){sweeping+=dt*5;if(sweeping>80)stop();else{$('freq').value=Math.round(sweeping);$('freq').dispatchEvent(new Event('input'))}}
+ if(kind==='file'){an.getFloatFrequencyData(spec);let best=2;for(let i=2;i<17;i++)if(spec[i]>spec[best])best=i;peakHz=Math.max(20,best*ac.sampleRate/an.fftSize)}
+ const s=SUBS[v('sub')],g=v('gain')/100,hz=kind==='file'?peakHz:v('freq');
+ const maxW=AMPS[v('amp')][1]*Math.min(1.7,Math.pow(2/v('ohm'),.75)),setW=maxW*g*g,want=setW*level*level,clip=want>maxW*1.05,watts=blown?0:Math.min(want,maxW*1.2);
+ const load=watts/s[1],mm=s[8]*Math.sqrt(load)*model(hz).ex*.8,over=mm/s[8];
+ if(!blown){const h=(load>1?(load-1)*30:0)+(watts>s[2]?50:0)+(over>1.25?(over-1.25)*60:0)+(clip?10:0);heat=Math.max(0,heat+dt*(h||-10));if(heat>=100)blow()}
+ graph(hz);
+ phase+=dt*Math.PI*2*(5+hz/8);
+ const x=Math.min(.32,over*.18)*v('motion')/100;
+ if(!blown){moving.position.z=Math.sin(phase)*x;rig.position.y=Math.sin(phase*1.7)*x*.03}
+ for(const d of debris){d.o.position.addScaledVector(d.vel,dt);d.o.rotation.x+=d.spin*dt;d.o.rotation.y+=d.spin*dt*.6;
+  if(d.smoke){d.o.scale.multiplyScalar(1+dt*.7);d.o.material.opacity=Math.max(0,d.o.material.opacity-dt*.12)}else{d.vel.y-=9*dt;const low=-1.55-(d.o.parent===rig?0:moving.parent.position.y);if(d.o.position.y<low){d.o.position.y=low;d.vel.multiplyScalar(.5);d.vel.y*=-.6;d.spin*=.6}}}
+ flash=Math.max(0,flash-dt*.7);
+ rig.led.material.color.setHex(blown||clip||over>1.25||load>1?0xff4d3d:load>.8?0xffb000:0x35e07a);
+ yaw+=v('orbit')/100*dt*.8;
+ const dist=9*v('dist')/100*Math.max(1,1.15/cam.aspect),k=v('shake')/100*(x*.25+flash*.6);
+ cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist+(Math.random()-.5)*k,Math.sin(pitch)*dist+(Math.random()-.5)*k,Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(.4,-.2,0);
+ fade.opacity=1-Math.max(v('blur')/100,flash*(v('blur')?.85:0));R.render(bgS,bgC);R.clearDepth();R.render(scene,cam);
+ const max=s[2]*1.25;$('pw').style.width=Math.min(100,watts/max*100)+'%';$('mark').style.left=s[1]/max*100+'%';$('ht').style.width=Math.min(100,heat)+'%';
+ const spl=watts>1?Math.round(82+8*s[3]+10*Math.log10(watts)+20*Math.log10(model(hz).out)):0;
+ $('read').textContent=`${Math.round(watts)} W of ${s[1]} W RMS at ${Math.round(hz)} Hz. Travel ${Math.round(mm)} of ${s[8]} mm. About ${spl} dB. ${blown?'Blown.':clip?'Amp is clipping.':over>1.25?'Cone is bottoming out.':load>1?'Coil is overheating.':setW>s[1]?'Gain can exceed the sub’s rating.':'Safe.'}`;
+}
+build();size();requestAnimationFrame(frame);
+</script></body></html>
